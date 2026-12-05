@@ -42,7 +42,7 @@ export function AppShell({ user, syncInitial, categorizeInitial, children }: She
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-50 border-b border-border/70 bg-background">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4 md:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 md:px-6">
           <Link href="/bookmarks" className="flex h-11 items-center gap-2 pr-2" aria-label="xDigests — Library">
             <Bookmark className="h-5 w-5 text-foreground" fill="currentColor" />
             <span className="font-logo text-[15px]">xDigests</span>

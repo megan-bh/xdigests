@@ -1,13 +1,16 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { loadCategoryTree } from '@/lib/library-data';
+import { loadCategoryTree, loadShelfCounts, type ShelfCounts } from '@/lib/library-data';
+import { parseLayout, VIEW_COOKIE } from '@/lib/library-layout';
 import { loadTopicSummary } from '@/lib/brief-staleness';
 import { fetchViewPage, isShelf, isTopicId, SHELF_TITLES, type LibraryView, type Shelf } from '@/lib/library-views';
 import { BookmarkFeed } from '@/components/library/bookmark-feed';
 import { TopicSummary } from '@/components/library/topic-summary';
 import { TopicMenu } from '@/components/library/topic-menu';
+import { LibrarySidebar } from '@/components/library/library-sidebar';
 import { cn } from '@/lib/utils';
 import type { CategoryTree } from '@/types';
 
@@ -61,13 +64,16 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   }
 
   const isRootTopic = view.kind === 'topic' && !view.parentId;
-  const [pageResult, summary] = await Promise.all([
+  const [pageResult, summary, shelfCounts, cookieStore] = await Promise.all([
     fetchViewPage(supabase, user.id, view, 1).then(
       (r) => ({ ok: true as const, ...r }),
       () => ({ ok: false as const, rows: [], total: 0 })
     ),
     isRootTopic ? loadTopicSummary(supabase, user.id, slug) : Promise.resolve(null),
+    loadShelfCounts().catch((): ShelfCounts => ({ all: 0, starred: 0, unsorted: 0, archived: 0 })),
+    cookies(),
   ]);
+  const layout = parseLayout(cookieStore.get(VIEW_COOKIE)?.value);
 
   const backHref = parent ? `/bookmarks/${parent.id}` : '/bookmarks';
   const backLabel = parent ? parent.name : 'Library';
@@ -75,21 +81,24 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   const empty = EMPTY_COPY[view.kind];
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-3 md:px-6 md:pt-8">
-      <div className="-ml-3 flex items-center justify-between">
-        <Link href={backHref} className="flex h-11 items-center gap-0.5 rounded-full pl-1.5 pr-3 text-sm text-muted-foreground hover:text-foreground">
+    <div className="mx-auto max-w-6xl px-4 pt-3 md:px-6 md:pt-8 lg:flex lg:gap-10 lg:pt-10">
+      <LibrarySidebar tree={tree} counts={shelfCounts} active={slug} activeRoot={rootId} />
+
+      <div className="min-w-0 flex-1">
+      {/* Below lg there is no side list, so this is the way back. */}
+      <div className="-ml-3 lg:hidden">
+        <Link href={backHref} className="inline-flex h-11 items-center gap-0.5 rounded-full pl-1.5 pr-3 text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft className="h-5 w-5" />
           {backLabel}
         </Link>
-        {view.kind === 'topic' && <TopicMenu id={view.id} name={title} isSubtopic={!!view.parentId} />}
       </div>
 
-      <header className="mt-2">
-        <h1 className="text-[28px] font-semibold leading-tight tracking-tight">{title}</h1>
-        {pageResult.ok && pageResult.total > 0 && (
-          <p className="mt-1 text-[15px] text-muted-foreground">
-            {pageResult.total.toLocaleString()} {pageResult.total === 1 ? 'bookmark' : 'bookmarks'}
-          </p>
+      <header className="mt-2 flex items-start justify-between gap-3 lg:mt-0">
+        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-balance">{title}</h1>
+        {view.kind === 'topic' && (
+          <div className="-mr-2 -mt-1 shrink-0">
+            <TopicMenu id={view.id} name={title} isSubtopic={!!view.parentId} />
+          </div>
         )}
       </header>
 
@@ -140,7 +149,7 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
         />
       )}
 
-      <div className="mt-4">
+      <div className="mt-5">
         {!pageResult.ok ? (
           <div className="py-12" role="alert">
             <p className="font-medium">These bookmarks didn’t load.</p>
@@ -159,8 +168,11 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
             view={view}
             slug={slug}
             topicNames={topicNames}
+            initialLayout={layout}
+            summary={`${pageResult.total.toLocaleString()} ${pageResult.total === 1 ? 'bookmark' : 'bookmarks'}`}
           />
         )}
+      </div>
       </div>
     </div>
   );

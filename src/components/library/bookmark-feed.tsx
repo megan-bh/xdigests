@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { LayoutGrid, Loader2, Rows3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { loadLibraryPage } from '@/lib/actions/bookmarks';
 import { belongsIn, PAGE_SIZE, type LibraryView } from '@/lib/library-views';
 import type { Bookmark } from '@/types';
-import { BookmarkCard } from './bookmark-card';
+import { cn } from '@/lib/utils';
+import { VIEW_COOKIE } from '@/lib/library-layout';
+import { BookmarkCard, type FeedLayout } from './bookmark-card';
 import { applyPatch, patchBookmark, type BookmarkPatch } from './bookmark-actions';
 
 type FeedView = LibraryView | { kind: 'search' };
@@ -17,6 +19,19 @@ const REMOVED_COPY: Record<string, string> = {
   user_category_id: 'Moved',
   restore: 'Put back in Library',
 };
+
+function rememberLayout(layout: FeedLayout) {
+  try {
+    document.cookie = `${VIEW_COOKIE}=${layout}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    // Not remembered; the choice still holds for this page.
+  }
+}
+
+const LAYOUTS: Array<{ value: FeedLayout; label: string; icon: typeof LayoutGrid }> = [
+  { value: 'grid', label: 'Cards', icon: LayoutGrid },
+  { value: 'list', label: 'List', icon: Rows3 },
+];
 
 /**
  * A Library list with optimistic actions. A change that takes a bookmark out
@@ -30,6 +45,8 @@ export function BookmarkFeed({
   view,
   slug,
   topicNames,
+  initialLayout = 'grid',
+  summary,
 }: {
   initial: Bookmark[];
   total: number;
@@ -38,12 +55,17 @@ export function BookmarkFeed({
   slug?: string;
   /** Topic id → name, for the topic label on mixed lists. */
   topicNames?: Record<string, string>;
+  /** The reader's remembered choice (the `xd_view` cookie), read by the page. */
+  initialLayout?: FeedLayout;
+  /** Shown left of the Cards / List switch, e.g. "42 bookmarks". Adds the switch. */
+  summary?: React.ReactNode;
 }) {
   const [rows, setRows] = useState(initial);
   const [seen, setSeen] = useState(initial);
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   const [names, setNames] = useState<Record<string, string>>(topicNames ?? {});
+  const [layout, setLayout] = useState<FeedLayout>(initialLayout);
 
   // A fresh server render (router.refresh after categorization) re-seeds the list.
   if (seen !== initial) {
@@ -117,16 +139,63 @@ export function BookmarkFeed({
     });
   }
 
+  const card = (b: Bookmark) => (
+    <BookmarkCard
+      bookmark={b}
+      layout={layout}
+      topicName={showTopic && b.user_category_id ? names[b.user_category_id] ?? null : null}
+      onChange={(patch, topicName) => change(b.id, patch, topicName)}
+    />
+  );
+
   return (
     <div>
-      {rows.map((b) => (
-        <BookmarkCard
-          key={b.id}
-          bookmark={b}
-          topicName={showTopic && b.user_category_id ? names[b.user_category_id] ?? null : null}
-          onChange={(patch, topicName) => change(b.id, patch, topicName)}
-        />
-      ))}
+      {summary !== undefined && (
+        <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
+          <p className="text-[15px] text-muted-foreground">{summary}</p>
+          <div role="group" aria-label="Layout" className="hidden rounded-lg border border-border bg-card p-0.5 md:flex">
+            {LAYOUTS.map(({ value, label, icon: Icon }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={layout === value}
+                onClick={() => {
+                  setLayout(value);
+                  rememberLayout(value);
+                }}
+                className={cn(
+                  'flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm transition-colors',
+                  layout === value ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {layout === 'grid' ? (
+        // Two columns of cards, each card as tall as its content. Cards are
+        // dealt left, right, left, right so reading across goes newest first.
+        // Below md the two column wrappers dissolve (`contents`) and `order`
+        // puts the cards back in one sequence, with no JavaScript involved.
+        <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:items-start md:gap-4">
+          {[0, 1].map((column) => (
+            <div key={column} className="contents md:flex md:min-w-0 md:flex-col md:gap-4">
+              {rows.map((b, i) =>
+                i % 2 === column ? (
+                  <div key={b.id} className="min-w-0" style={{ order: i }}>
+                    {card(b)}
+                  </div>
+                ) : null
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="max-w-2xl">{rows.map((b) => <div key={b.id}>{card(b)}</div>)}</div>
+      )}
       {hasMore && (
         <div className="pt-6 text-center">
           <button

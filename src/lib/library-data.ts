@@ -131,51 +131,107 @@ export const loadEntities = cache(async (limit = 12): Promise<LibraryEntity[]> =
   return cached();
 });
 
-/**
- * One line per topic that says what's inside: its biggest subtopics when it
- * has a few, otherwise the AI summary of the most recently saved post.
- */
-async function loadTopicHintsUncached(
-  userId: string,
-  topics: Array<{ id: string; subtopics: string[] }>
-): Promise<Record<string, string>> {
-  const supabase = createAdminClient();
-  const hints: Record<string, string> = {};
-  const needSummary: string[] = [];
-  for (const t of topics) {
-    if (t.subtopics.length >= 2) hints[t.id] = t.subtopics.slice(0, 3).join(' · ');
-    else needSummary.push(t.id);
-  }
-  await Promise.all(
-    needSummary.map(async (id) => {
-      const { data } = await supabase
-        .from('bookmarks')
-        .select('summary, content')
-        .eq('user_id', userId)
-        .eq('user_category_id', id)
-        .eq('is_archived', false)
-        .order('bookmarked_at', { ascending: false, nullsFirst: false })
-        .limit(1)
-        .maybeSingle();
-      const text = (data?.summary || data?.content || '').replace(/\s+/g, ' ').trim();
-      if (text) hints[id] = text;
-    })
-  );
-  return hints;
+export interface TopicFace {
+  username: string;
+  avatar: string | null;
 }
 
-export const loadTopicHints = cache(async (tree: CategoryTree[]): Promise<Record<string, string>> => {
+export interface TopicPreview {
+  /** One line that says what's inside, when there is one. */
+  hint?: string;
+  /** Up to four different people most recently saved in this topic. */
+  faces: TopicFace[];
+}
+
+const FACES_PER_TOPIC = 4;
+
+/**
+ * What a topic card shows besides its name and count. The hint is the topic's
+ * biggest subtopics when it has a few, otherwise the AI summary of the most
+ * recently saved post; the faces are the authors of its newest saves.
+ */
+async function loadTopicPreviewsUncached(
+  userId: string,
+  topics: Array<{ id: string; subtopics: string[] }>
+): Promise<Record<string, TopicPreview>> {
+  const supabase = createAdminClient();
+  const previews: Record<string, TopicPreview> = {};
+  await Promise.all(
+    topics.map(async (t) => {
+      const { data } = await supabase
+        .from('bookmarks')
+        .select('summary, content, author_username, author_avatar_url')
+        .eq('user_id', userId)
+        .eq('user_category_id', t.id)
+        .eq('is_archived', false)
+        .order('bookmarked_at', { ascending: false, nullsFirst: false })
+        .limit(12);
+      const rows = data ?? [];
+
+      const faces: TopicFace[] = [];
+      const seen = new Set<string>();
+      for (const row of rows) {
+        const username = row.author_username?.trim();
+        if (!username || seen.has(username.toLowerCase())) continue;
+        seen.add(username.toLowerCase());
+        faces.push({ username, avatar: row.author_avatar_url ?? null });
+        if (faces.length === FACES_PER_TOPIC) break;
+      }
+
+      let hint: string | undefined;
+      if (t.subtopics.length >= 2) hint = t.subtopics.slice(0, 3).join(' · ');
+      else {
+        const text = (rows[0]?.summary || rows[0]?.content || '').replace(/\s+/g, ' ').trim();
+        if (text) hint = text;
+      }
+      previews[t.id] = { hint, faces };
+    })
+  );
+  return previews;
+}
+
+export const loadTopicPreviews = cache(async (tree: CategoryTree[]): Promise<Record<string, TopicPreview>> => {
   const userId = await getUserId();
   if (!userId || tree.length === 0) return {};
-  const topics = tree.map((t) => ({
-    id: t.id,
-    subtopics: t.children.filter((c) => c.bookmark_count > 0).map((c) => c.name),
-  }));
+  const topics = tree
+    .filter((t) => t.bookmark_count > 0)
+    .map((t) => ({
+      id: t.id,
+      subtopics: t.children.filter((c) => c.bookmark_count > 0).map((c) => c.name),
+    }));
+  if (topics.length === 0) return {};
   const key = topics.map((t) => `${t.id}:${t.subtopics.length}`).join(',');
   const cached = unstable_cache(
-    () => loadTopicHintsUncached(userId, topics),
-    [`library:hints:${userId}:${key}`],
+    () => loadTopicPreviewsUncached(userId, topics),
+    [`library:previews:${userId}:${key}`],
     { tags: [userDataTag(userId)], revalidate: CACHE_TTL_SECONDS }
   );
   return cached();
+});
+
+export interface ShelfCounts {
+  all: number;
+  starred: number;
+  unsorted: number;
+  archived: number;
+}
+
+/** How many bookmarks sit on each built-in shelf. Fresh on every request. */
+export const loadShelfCounts = cache(async (): Promise<ShelfCounts> => {
+  const userId = await getUserId();
+  if (!userId) return { all: 0, starred: 0, unsorted: 0, archived: 0 };
+  const supabase = await createClient();
+  const count = () => supabase.from('bookmarks').select('*', { count: 'exact', head: true }).eq('user_id', userId);
+  const [all, starred, unsorted, archived] = await Promise.all([
+    count().eq('is_archived', false),
+    count().eq('is_archived', false).eq('is_starred', true),
+    count().eq('is_archived', false).is('user_category_id', null),
+    count().eq('is_archived', true),
+  ]);
+  return {
+    all: all.count ?? 0,
+    starred: starred.count ?? 0,
+    unsorted: unsorted.count ?? 0,
+    archived: archived.count ?? 0,
+  };
 });

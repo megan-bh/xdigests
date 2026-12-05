@@ -1,9 +1,10 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { loadCategoryTree, loadEntities, loadTopicHints } from '@/lib/library-data';
+import { loadCategoryTree, loadEntities, loadTopicPreviews, type TopicPreview } from '@/lib/library-data';
+import { parseLayout, VIEW_COOKIE } from '@/lib/library-layout';
 import { SHELF_TITLES, type Shelf } from '@/lib/library-views';
 import { buildStarters } from '@/lib/ask-starters';
 import { dayKey, parseStoredQueue } from '@/lib/read-queue';
@@ -12,6 +13,7 @@ import { UpgradeCelebration } from '@/components/billing/upgrade-celebration';
 import { LibrarySearch } from '@/components/library/library-search';
 import { FirstRun } from '@/components/library/first-run';
 import { AskNudge } from '@/components/library/ask-nudge';
+import { TopicCard } from '@/components/library/topic-card';
 import { ImportBanner } from '@/components/library/import-banner';
 import { cookies } from 'next/headers';
 import type { CategoryTree } from '@/types';
@@ -84,10 +86,12 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     for (const c of t.children) topicNames[c.id] = c.name;
   }
 
-  const [hints, entities] = await Promise.all([
-    loadTopicHints(tree).catch(() => ({}) as Record<string, string>),
+  const [previews, entities, cookieStore] = await Promise.all([
+    loadTopicPreviews(tree).catch(() => ({}) as Record<string, TopicPreview>),
     (conversations.count ?? 0) === 0 ? loadEntities() : Promise.resolve([]),
+    cookies(),
   ]);
+  const layout = parseLayout(cookieStore.get(VIEW_COOKIE)?.value);
   const nudgeQuestion =
     (conversations.count ?? 0) === 0 && filledTopics.length > 0
       ? buildStarters(filledTopics.map((t) => ({ name: t.name, count: t.bookmark_count })), entities, 1)[0]
@@ -103,88 +107,87 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   ].filter((s) => s.slug === 'all' || s.count > 0);
 
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-8 md:px-6 md:pt-12">
+    <div className="mx-auto max-w-6xl px-4 pt-8 md:px-6 md:pt-12">
       <Suspense fallback={null}>
         <UpgradeCelebration />
       </Suspense>
-      {header}
 
-      <div className="mt-6">
-        <LibrarySearch initialQuery={q} topicNames={topicNames}>
-          {readLeft && (
-            <Link
-              href="/read"
-              className="group mt-6 flex items-center gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:border-foreground/20"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-medium">{readLeft.title}</p>
-                <p className="mt-0.5 text-sm text-muted-foreground">{readLeft.detail}</p>
-              </div>
-              <span className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-medium text-brand-foreground">
-                Read
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </Link>
-          )}
+      <LibrarySearch initialQuery={q} topicNames={topicNames} heading={header} layout={layout}>
+        {(readLeft || nudgeQuestion) && (
+          <div className="mt-6 grid items-stretch gap-4 md:grid-cols-2 md:[&>*:only-child]:col-span-2">
+            {readLeft && (
+              <Link
+                href="/read"
+                className="group flex items-center gap-4 rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-foreground/20 sm:p-5"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-medium">{readLeft.title}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{readLeft.detail}</p>
+                </div>
+                <span className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-brand px-4 text-sm font-medium text-brand-foreground">
+                  Read
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </Link>
+            )}
+            {nudgeQuestion && <AskNudge question={nudgeQuestion} />}
+          </div>
+        )}
 
-          {nudgeQuestion && <AskNudge question={nudgeQuestion} />}
+        <Suspense fallback={null}>
+          <ImportPrompt />
+        </Suspense>
 
-          <Suspense fallback={null}>
-            <ImportPrompt />
-          </Suspense>
-
-          {!treeResult.ok ? (
-            <div className="mt-10 rounded-xl border border-border p-5" role="alert">
-              <p className="font-medium">Your topics didn’t load.</p>
-              <p className="mt-1 text-sm text-muted-foreground">Your bookmarks are safe. Reload to try again, or browse everything below.</p>
-            </div>
-          ) : filledTopics.length > 0 ? (
-            <section className="mt-10" aria-labelledby="topics-heading">
-              <h2 id="topics-heading" className="text-sm font-medium text-muted-foreground">
-                Topics
-              </h2>
-              <ul className="mt-1 md:grid md:grid-cols-2 md:gap-x-8">
-                {topics.map((t) => (
-                  <li key={t.id} className="border-b border-border/70">
-                    <Link href={`/bookmarks/${t.id}`} className="group flex min-h-[4.5rem] items-center gap-3 py-3.5">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-semibold tracking-tight">{t.name}</p>
-                        {hints[t.id] && <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{hints[t.id]}</p>}
-                      </div>
-                      <span className="text-sm tabular-nums text-muted-foreground">{t.bookmark_count.toLocaleString()}</span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : (
-            <div className="mt-10">
-              <p className="font-medium">No topics yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">Your bookmarks are all here — topics appear once they’ve been sorted.</p>
-            </div>
-          )}
-
-          <section className="mt-10" aria-labelledby="shelves-heading">
-            <h2 id="shelves-heading" className="sr-only">
-              Other lists
+        {!treeResult.ok ? (
+          <div className="mt-10 rounded-xl border border-border p-5" role="alert">
+            <p className="font-medium">Your topics didn’t load.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Your bookmarks are safe. Reload to try again, or browse everything below.</p>
+          </div>
+        ) : filledTopics.length > 0 ? (
+          <section className="mt-10" aria-labelledby="topics-heading">
+            <h2 id="topics-heading" className="text-sm font-medium text-muted-foreground">
+              Topics
             </h2>
-            <ul className="flex flex-wrap gap-2">
-              {shelves.map((s) => (
-                <li key={s.slug}>
-                  <Link
-                    href={`/bookmarks/${s.slug}`}
-                    className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-4 text-sm transition-colors hover:bg-accent"
-                  >
-                    {SHELF_TITLES[s.slug]}
-                    <span className="tabular-nums text-muted-foreground">{s.count.toLocaleString()}</span>
-                  </Link>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3">
+              {topics.map((t) => (
+                <li key={t.id}>
+                  <TopicCard
+                    id={t.id}
+                    name={t.name}
+                    count={t.bookmark_count}
+                    hint={previews[t.id]?.hint}
+                    faces={previews[t.id]?.faces ?? []}
+                  />
                 </li>
               ))}
             </ul>
           </section>
-        </LibrarySearch>
-      </div>
+        ) : (
+          <div className="mt-10">
+            <p className="font-medium">No topics yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">Your bookmarks are all here — topics appear once they’ve been sorted.</p>
+          </div>
+        )}
+
+        <section className="mt-8" aria-labelledby="shelves-heading">
+          <h2 id="shelves-heading" className="sr-only">
+            Other lists
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {shelves.map((s) => (
+              <li key={s.slug}>
+                <Link
+                  href={`/bookmarks/${s.slug}`}
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm transition-colors hover:border-foreground/20"
+                >
+                  {SHELF_TITLES[s.slug]}
+                  <span className="tabular-nums text-muted-foreground">{s.count.toLocaleString()}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </LibrarySearch>
     </div>
   );
 }

@@ -124,7 +124,7 @@ function Summary({ brief, stale, onRefresh }: { brief: CategoryBrief; stale: boo
   const long = core.length > 280 || ideas.length > 0;
   return (
     <>
-      <p className={cn('mt-2 text-[16px] leading-relaxed text-foreground', !open && long && 'line-clamp-4')}>{core}</p>
+      <p className={cn('mt-2 max-w-[72ch] text-[16px] leading-relaxed text-foreground', !open && long && 'line-clamp-4')}>{core}</p>
       {long && (
         <button
           type="button"
@@ -136,7 +136,7 @@ function Summary({ brief, stale, onRefresh }: { brief: CategoryBrief; stale: boo
         </button>
       )}
       {open && ideas.length > 0 && (
-        <ul className="mt-4 space-y-2.5">
+        <ul className="mt-4 max-w-[72ch] space-y-2.5">
           {ideas.map((idea, i) => (
             <li key={i} className="flex gap-3 text-[15px] leading-snug">
               <span className="mt-[0.55em] size-1.5 shrink-0 rounded-full bg-brand" aria-hidden />

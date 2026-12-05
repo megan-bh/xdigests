@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
 import type { Bookmark } from '@/types';
+import type { LibraryLayout } from '@/lib/library-layout';
 import { BookmarkFeed } from './bookmark-feed';
 
 /**
@@ -40,10 +41,16 @@ async function readError(res: Response): Promise<string> {
 export function LibrarySearch({
   initialQuery = '',
   topicNames,
+  heading,
+  layout = 'grid',
   children,
 }: {
   initialQuery?: string;
   topicNames: Record<string, string>;
+  /** The page title block; on wide screens it sits beside the search box. */
+  heading?: React.ReactNode;
+  /** The reader's remembered layout for lists of bookmarks. */
+  layout?: LibraryLayout;
   children: React.ReactNode;
 }) {
   const [input, setInput] = useState(initialQuery);
@@ -87,15 +94,14 @@ export function LibrarySearch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <div>
+  const form = (
       <form
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
           void run(input);
         }}
-        className="relative"
+        className={heading ? 'relative w-full md:max-w-md' : 'relative w-full'}
       >
         <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
         <input
@@ -121,6 +127,18 @@ export function LibrarySearch({
           </button>
         )}
       </form>
+  );
+
+  return (
+    <div>
+      {heading ? (
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-8">
+          {heading}
+          {form}
+        </div>
+      ) : (
+        form
+      )}
 
       {state.kind === 'idle' && children}
 
@@ -146,7 +164,7 @@ export function LibrarySearch({
       )}
 
       {state.kind === 'results' && (
-        <section aria-live="polite" className="mt-6">
+        <section aria-live="polite" className="mx-auto mt-6 max-w-4xl">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-sm text-muted-foreground">
               {state.results.length === 0
@@ -163,7 +181,7 @@ export function LibrarySearch({
               <p className="mt-1 text-sm text-muted-foreground">Try fewer words, or describe the idea instead of the exact phrase.</p>
             </div>
           ) : (
-            <BookmarkFeed key={`${state.query}:${seq.current}`} initial={state.results} total={state.results.length} view={{ kind: 'search' }} topicNames={topicNames} />
+            <BookmarkFeed key={`${state.query}:${seq.current}`} initial={state.results} total={state.results.length} view={{ kind: 'search' }} topicNames={topicNames} initialLayout={layout} />
           )}
         </section>
       )}

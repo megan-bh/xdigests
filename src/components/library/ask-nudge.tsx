@@ -38,7 +38,7 @@ export function AskNudge({ question }: { question: string }) {
   };
 
   return (
-    <aside className="relative mt-6 rounded-xl bg-brand-soft p-4 pr-12">
+    <aside className="relative rounded-2xl bg-brand-soft p-4 pr-12 sm:p-5 sm:pr-12">
       <p className="text-sm font-medium text-brand">Ask your bookmarks</p>
       <Link
         href={`/ask?q=${encodeURIComponent(question)}`}
