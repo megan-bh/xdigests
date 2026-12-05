@@ -1,0 +1,133 @@
+{
+  "_comment": "Golden fixture: an X API v2 bookmarks response for 3 tweets. tests/fixtures/extension-ingest.json describes THE SAME 3 tweets as the browser extension would post them. tests/unit/transform-parity.test.ts asserts both pipes produce identical rows.",
+  "data": [
+    {
+      "id": "1900000000000000001",
+      "text": "Cost model for the sync engine, in full. X bills per post RETURNED, not per request, so every page you fetch past the boundary is money spent on rows you already own. The probe is one post read and it answers the only question that… https://t.co/aaaa1111",
+      "author_id": "1001",
+      "created_at": "2026-07-01T12:00:00.000Z",
+      "conversation_id": "1900000000000000001",
+      "public_metrics": {
+        "like_count": 4211,
+        "retweet_count": 812,
+        "reply_count": 96,
+        "quote_count": 41
+      },
+      "entities": {
+        "urls": [
+          {
+            "url": "https://t.co/aaaa1111",
+            "expanded_url": "https://example.com/truncated-card",
+            "display_url": "example.com/truncated-card"
+          }
+        ]
+      },
+      "note_tweet": {
+        "text": "Cost model for the sync engine, in full. X bills per post RETURNED, not per request, so every page you fetch past the boundary is money spent on rows you already own. The probe is one post read and it answers the only question that matters on a routine sync: has anything changed since last time? If the newest bookmark still matches the stored cursor, we stop there — one post, one tenth of a cent, zero pagination. Full write-up: https://t.co/aaaa1111 and the raw numbers are in the appendix: https://t.co/aaaa2222",
+        "entities": {
+          "urls": [
+            {
+              "url": "https://t.co/aaaa1111",
+              "expanded_url": "https://example.com/full-writeup",
+              "display_url": "example.com/full-writeup",
+              "title": "The full write-up",
+              "description": "Everything past the 280-character cut.",
+              "images": [
+                {
+                  "url": "https://pbs.twimg.com/card_img/full-writeup.jpg",
+                  "width": 800,
+                  "height": 418
+                }
+              ]
+            },
+            {
+              "url": "https://t.co/aaaa2222",
+              "expanded_url": "https://example.com/appendix",
+              "display_url": "example.com/appendix"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1900000000000000002",
+      "text": "Shipping the new sync engine today. Probe first, paginate only when something actually moved.",
+      "author_id": "1002",
+      "created_at": "2026-07-02T09:30:00.000Z",
+      "conversation_id": "1900000000000000002",
+      "public_metrics": {
+        "like_count": 128,
+        "retweet_count": 12,
+        "reply_count": 4,
+        "quote_count": 1
+      },
+      "attachments": {
+        "media_keys": ["3_1900000000000000021", "7_1900000000000000022"]
+      }
+    },
+    {
+      "id": "1900000000000000003",
+      "text": "Replying with the actual numbers: https://t.co/cccc3333",
+      "author_id": "1001",
+      "created_at": "2026-07-03T18:45:00.000Z",
+      "conversation_id": "1899999999999999999",
+      "in_reply_to_user_id": "1002",
+      "public_metrics": {
+        "like_count": 57,
+        "retweet_count": 6,
+        "reply_count": 2,
+        "quote_count": 0
+      },
+      "entities": {
+        "urls": [
+          {
+            "url": "https://t.co/cccc3333",
+            "expanded_url": "https://bit.ly/x-api-costs",
+            "unwound_url": "https://benchmarks.example.com/x-api-costs",
+            "display_url": "bit.ly/x-api-costs",
+            "title": "What the X API actually costs",
+            "description": "Per-post billing, measured over 30 days.",
+            "images": [
+              {
+                "url": "https://pbs.twimg.com/card_img/bench.jpg",
+                "width": 1200,
+                "height": 628
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "includes": {
+    "users": [
+      {
+        "id": "1001",
+        "username": "syncsmith",
+        "name": "Sync Smith",
+        "profile_image_url": "https://pbs.twimg.com/profile_images/1001/avatar_normal.jpg"
+      },
+      {
+        "id": "1002",
+        "username": "media_maven",
+        "name": "Media Maven",
+        "profile_image_url": "https://pbs.twimg.com/profile_images/1002/avatar_normal.jpg"
+      }
+    ],
+    "media": [
+      {
+        "media_key": "3_1900000000000000021",
+        "type": "photo",
+        "url": "https://pbs.twimg.com/media/photo-one.jpg"
+      },
+      {
+        "media_key": "7_1900000000000000022",
+        "type": "video",
+        "preview_image_url": "https://pbs.twimg.com/ext_tw_video_thumb/preview-two.jpg"
+      }
+    ]
+  },
+  "meta": {
+    "result_count": 3
+  }
+}

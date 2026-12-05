@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=360">
+  <title>xDigests</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>xDigests</h1>
+    </header>
+
+    <!-- Setup view (not connected) -->
+    <div id="setup-view" class="view" style="display: none;">
+      <p class="description">Capture your X bookmarks for AI-powered analysis.</p>
+      <button id="connect-btn" class="btn btn-primary">Connect with X</button>
+      <div id="setup-error" class="error" style="display: none;"></div>
+    </div>
+
+    <!-- Connected view -->
+    <div id="connected-view" class="view" style="display: none;">
+      <div class="status-row">
+        <span class="status-dot connected"></span>
+        <span>Connected</span>
+      </div>
+
+      <!-- One stat, doubling as the live counter during a sync. "Pending"
+           (the internal upload queue) was removed: it read 0 in every normal
+           state and only matters when an upload pauses, which the status
+           message already explains. -->
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-value" id="total-synced">0</span>
+          <span class="stat-label" id="stat-label">Bookmarks imported</span>
+        </div>
+      </div>
+
+      <div id="last-sync" class="last-sync" style="display: none;">
+        Last sync: <span id="last-sync-time"></span>
+      </div>
+
+      <button id="sync-btn" class="btn btn-primary">Sync Now</button>
+      <button id="resync-btn" class="btn btn-tertiary">Re-sync All</button>
+
+      <button id="disconnect-btn" class="btn btn-secondary">Disconnect</button>
+    </div>
+
+    <!-- Syncing state -->
+    <div id="sync-status" class="sync-status" style="display: none;">
+      <div class="sync-status-row">
+        <span class="spinner"></span>
+        <span id="sync-message">Syncing...</span>
+      </div>
+      <div id="progress-bar-container" class="progress-bar-container" style="display: none;">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="115" fill="#0a0a0f"/>
+  <!-- Lucide bookmark, filled, scaled into the 512 box -->
+  <g transform="translate(112,112) scale(12)">
+    <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16z" fill="#ffffff"/>
+  </g>
+</svg>

@@ -1,0 +1,25 @@
+# Local Supabase stack for development: `supabase start` (needs Docker).
+# It creates the database from supabase/migrations and prints the URL and keys
+# to put in .env.local. Hosted projects ignore this file.
+project_id = "xdigests"
+
+[api]
+port = 54321
+
+[db]
+port = 54322
+major_version = 17
+
+[studio]
+port = 54323
+
+[auth]
+# Where the app runs. Sign-in is "Sign in with X"; behind it the app creates a
+# Supabase user with a generated email and password, so email sign-ups must be
+# on and email confirmation off.
+site_url = "http://localhost:3000"
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false

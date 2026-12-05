@@ -1,0 +1,24 @@
+# Runs xDigests in one container.
+#
+#   cp .env.example .env      # fill it in (README → "Run with Docker")
+#   docker compose up --build
+#
+# Compose reads .env twice: for the ${...} build arguments below (the
+# NEXT_PUBLIC_* values are compiled into the browser bundle), and through
+# env_file for everything the server reads at runtime. After changing a
+# NEXT_PUBLIC_* value, rebuild with --build.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?set NEXT_PUBLIC_SUPABASE_URL in .env}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?set NEXT_PUBLIC_SUPABASE_ANON_KEY in .env}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+        NEXT_PUBLIC_SELF_HOSTED: ${NEXT_PUBLIC_SELF_HOSTED:-1}
+    image: xdigests:local
+    env_file: .env
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    restart: unless-stopped
